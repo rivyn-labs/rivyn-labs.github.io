@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Verify a certificate | Rivyn</title>
+  <meta name="description" content="Check that a Rivyn internship certificate is genuine.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="../assets/brand/rivyn/rivyn-app-icon.png">
+  <style>
+    :root {
+      --bg: #0b0b0c; --card: #141416; --line: #2a2822; --text: #f1ead8; --muted: #a59e8c;
+      --gold: #d4af37; --gold-gradient: linear-gradient(135deg, #f8e7ab 0%, #e9c96f 35%, #d4af37 65%, #a37a24 100%);
+      --ok: #34d399; --bad: #f87171;
+      --font-brand: "Montserrat", "DM Sans", system-ui, sans-serif; --font-sans: "DM Sans", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); font: 400 16px/1.55 var(--font-sans);
+      display: flex; flex-direction: column; align-items: center; padding: 32px 16px; }
+    a { color: var(--gold); }
+    /* Same as the website header (.brand-group / .brand-mark / .brand-logo in marketing.css) */
+    .brand-group { display: flex; align-items: center; gap: 12px; margin-bottom: 28px; text-decoration: none; color: var(--text); }
+    .brand-mark { width: 34px; height: 34px; border-radius: 22%; display: block; flex-shrink: 0; }
+    .brand-logo { font-family: var(--font-brand); font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; color: var(--gold);
+      background: var(--gold-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    main { width: 100%; max-width: 560px; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px 24px; position: relative; overflow: hidden; }
+    .card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--gold-gradient); }
+    h1 { margin: 0 0 6px; font: 800 24px/1.2 var(--font-brand); }
+    p.lead { margin: 0 0 20px; color: var(--muted); }
+    form { display: flex; gap: 8px; flex-wrap: wrap; }
+    input { flex: 1 1 240px; min-width: 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: #0f0f11;
+      color: var(--text); font: 600 15px var(--font-brand); letter-spacing: .04em; text-transform: uppercase; }
+    input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+    button { padding: 12px 18px; border: 0; border-radius: 10px; background: var(--gold-gradient); color: #1a1407; font: 700 14px var(--font-brand); cursor: pointer; }
+    #result { margin-top: 22px; }
+    .status { display: flex; align-items: center; gap: 10px; font: 700 17px var(--font-brand); }
+    .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+    .ok .dot { background: var(--ok); box-shadow: 0 0 0 4px rgba(52,211,153,.18); }
+    .bad .dot { background: var(--bad); box-shadow: 0 0 0 4px rgba(248,113,113,.18); }
+    dl { margin: 16px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; }
+    dt { color: var(--muted); font-size: 14px; }
+    dd { margin: 0; font-weight: 500; }
+    .note { margin-top: 18px; font-size: 13px; color: var(--muted); }
+    footer { margin-top: 28px; font-size: 13px; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <a href="../" class="brand-group" aria-label="Rivyn home">
+    <img class="brand-mark" src="../assets/brand/rivyn/rivyn-app-icon.png" alt="" width="34" height="34">
+    <span class="brand-logo">Rivyn</span>
+  </a>
+
+  <main>
+    <div class="card">
+      <h1>Verify a certificate</h1>
+      <p class="lead">Enter the certificate number printed on a Rivyn certificate, or scan its QR code.</p>
+      <form id="form" autocomplete="off">
+        <label for="cert" class="sr-only" style="position:absolute;left:-9999px">Certificate number</label>
+        <input id="cert" name="cert" placeholder="RIV-INT-2027-XXXX-XXXX" spellcheck="false" required>
+        <button type="submit">Verify</button>
+      </form>
+      <div id="result" aria-live="polite"></div>
+      <p class="note">Certificate details are stored encrypted and can only be read with the certificate number itself.
+        Questions: <a href="mailto:rivyn.de@gmail.com">rivyn.de@gmail.com</a></p>
+    </div>
+  </main>
+
+  <footer>Rivyn · Munich, Germany · <a href="../">rivyn-labs.github.io</a></footer>
+
+  <script>
+    // Registry format (certificates.json):
+    //   { "version": 1, "certificates": { "<sha256 hex of 'rivyn-cert:'+ID>": { "iv": "<base64>", "data": "<base64 AES-GCM>" } } }
+    // The AES key is SHA-256('rivyn-cert-key:'+ID), so an entry can only be decrypted by someone who has the certificate number.
+    const enc = new TextEncoder();
+    const norm = (s) => (s || "").trim().toUpperCase().replace(/\s+/g, "");
+    const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    async function lookup(id) {
+      const out = document.getElementById("result");
+      if (!window.crypto || !crypto.subtle) { out.innerHTML = '<div class="status bad"><span class="dot"></span>This browser cannot verify certificates.</div>'; return; }
+      out.textContent = "Checking…";
+      try {
+        const res = await fetch("certificates.json", { cache: "no-store" });
+        const reg = await res.json();
+        const key = hex(await crypto.subtle.digest("SHA-256", enc.encode("rivyn-cert:" + id)));
+        const entry = reg.certificates && reg.certificates[key];
+        if (!entry) {
+          out.innerHTML = '<div class="status bad"><span class="dot"></span>No certificate found with this number.</div>' +
+            '<p class="note">Check the number for typos. If it is correct, the certificate was not issued by Rivyn.</p>';
+          return;
+        }
+        const raw = await crypto.subtle.digest("SHA-256", enc.encode("rivyn-cert-key:" + id));
+        const aes = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+        const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(entry.iv) }, aes, unb64(entry.data));
+        const c = JSON.parse(new TextDecoder().decode(plain));
+        const revoked = c.status === "revoked";
+        out.innerHTML =
+          `<div class="status ${revoked ? "bad" : "ok"}"><span class="dot"></span>${revoked ? "This certificate has been withdrawn." : "Valid certificate issued by Rivyn"}</div>` +
+          `<dl>
+             <dt>Certificate</dt><dd>${esc(id)}</dd>
+             <dt>Name</dt><dd>${esc(c.name)}</dd>
+             <dt>Type</dt><dd>${esc(c.type || "Internship")}</dd>
+             <dt>Role</dt><dd>${esc(c.role)}</dd>
+             <dt>Period</dt><dd>${esc(c.start)} – ${esc(c.end)}</dd>
+             <dt>Issued</dt><dd>${esc(c.issued)}</dd>
+           </dl>`;
+      } catch (e) {
+        out.innerHTML = '<div class="status bad"><span class="dot"></span>Could not check this certificate right now. Please try again later.</div>';
+      }
+    }
+
+    const input = document.getElementById("cert");
+    document.getElementById("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const id = norm(input.value);
+      if (!id) { document.getElementById("result").innerHTML = '<div class="status bad"><span class="dot"></span>Please enter a certificate number.</div>'; return; }
+      history.replaceState(null, "", "?cert=" + encodeURIComponent(id));
+      lookup(id);
+    });
+    const fromUrl = norm(new URLSearchParams(location.search).get("cert"));
+    if (fromUrl) { input.value = fromUrl; lookup(fromUrl); }
+  </script>
+</body>
+</html>
