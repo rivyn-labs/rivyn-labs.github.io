@@ -347,12 +347,12 @@ body {
 }
 
 [data-theme="light"] .icon-sun,
-:not([data-theme="light"]) .icon-moon {
+:root:not([data-theme="light"]) .icon-moon {
   display: block;
 }
 
 [data-theme="light"] .icon-moon,
-:not([data-theme="light"]) .icon-sun {
+:root:not([data-theme="light"]) .icon-sun {
   display: none;
 }
 
