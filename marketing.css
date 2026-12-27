@@ -632,6 +632,11 @@ body {
   border-color: var(--border-accent);
 }
 
+/* The card is dark by default; in light mode its dark text needs a light card. */
+[data-theme="light"] .mock-window.clarity {
+  background: var(--bg-card);
+}
+
 .clarity-header {
   display: flex;
   justify-content: space-between;
@@ -645,14 +650,6 @@ body {
   color: var(--accent-crimson);
   font-weight: 700;
   font-size: 0.9rem;
-}
-
-.clarity-badge {
-  font-size: 0.72rem;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(45, 212, 191, 0.2);
-  color: var(--accent-cyan);
 }
 
 .clarity-line {
